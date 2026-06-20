@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useCanBusStore } from './store/canbus';
 import FrameTable from './components/FrameTable.vue';
 import SignalChart from './components/SignalChart.vue';
+import MaintenanceReport from './components/MaintenanceReport.vue';
 
 const store = useCanBusStore();
+const activeTab = ref<'monitor' | 'maintenance'>('monitor');
 
 function handleLoadDbc() {
   store.loadMockDbc();
@@ -35,48 +38,78 @@ function handleExport() {
         <h1 class="text-lg font-bold text-gray-100">CAN 总线数据帧解析与诊断仪</h1>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button
-          @click="handleLoadDbc"
-          class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
-        >
-          加载DBC
-        </button>
-        <button
-          @click="store.isCapturing ? store.stopCapture() : store.startCapture()"
-          class="px-3 py-1.5 text-sm rounded transition-colors font-medium"
-          :class="store.isCapturing
-            ? 'bg-red-600 hover:bg-red-700 text-white'
-            : 'bg-green-600 hover:bg-green-700 text-white'"
-        >
-          {{ store.isCapturing ? '停止捕获' : '开始捕获' }}
-        </button>
-        <button
-          @click="store.clearFrames()"
-          class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
-        >
-          清除
-        </button>
-        <button
-          @click="handleExport"
-          class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
-        >
-          导出CSV
-        </button>
+      <div class="flex items-center gap-4">
+        <div class="flex bg-gray-700 rounded-lg p-0.5">
+          <button
+            @click="activeTab = 'monitor'"
+            class="px-4 py-1.5 text-sm rounded-md transition-colors font-medium"
+            :class="activeTab === 'monitor' ? 'bg-cyan-600 text-white' : 'text-gray-400 hover:text-gray-200'"
+          >
+            实时监控
+          </button>
+          <button
+            @click="activeTab = 'maintenance'"
+            class="px-4 py-1.5 text-sm rounded-md transition-colors font-medium"
+            :class="activeTab === 'maintenance' ? 'bg-cyan-600 text-white' : 'text-gray-400 hover:text-gray-200'"
+          >
+            保养报告
+            <span v-if="store.maintenanceReports.length > 0" class="ml-1 text-xs">
+              ({{ store.maintenanceReports.length }})
+            </span>
+          </button>
+        </div>
+
+        <template v-if="activeTab === 'monitor'">
+          <button
+            @click="handleLoadDbc"
+            class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
+          >
+            加载DBC
+          </button>
+          <button
+            @click="store.isCapturing ? store.stopCapture() : store.startCapture()"
+            class="px-3 py-1.5 text-sm rounded transition-colors font-medium"
+            :class="store.isCapturing
+              ? 'bg-red-600 hover:bg-red-700 text-white'
+              : 'bg-green-600 hover:bg-green-700 text-white'"
+          >
+            {{ store.isCapturing ? '停止捕获' : '开始捕获' }}
+          </button>
+          <button
+            @click="store.clearFrames()"
+            class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
+          >
+            清除
+          </button>
+          <button
+            @click="handleExport"
+            class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded transition-colors border border-gray-600"
+          >
+            导出CSV
+          </button>
+        </template>
       </div>
     </header>
 
     <!-- Main Area -->
     <main class="flex-1 flex overflow-hidden">
-      <!-- Left Panel: Frame Table (60%) -->
-      <div class="w-3/5 border-r border-gray-700 flex flex-col overflow-hidden">
-        <FrameTable />
-      </div>
+      <template v-if="activeTab === 'monitor'">
+        <!-- Left Panel: Frame Table (60%) -->
+        <div class="w-3/5 border-r border-gray-700 flex flex-col overflow-hidden">
+          <FrameTable />
+        </div>
 
-      <!-- Right Panel: Signal Chart (40%) -->
-      <div class="w-2/5 flex flex-col overflow-hidden">
-        <SignalChart />
-      </div>
+        <!-- Right Panel: Signal Chart (40%) -->
+        <div class="w-2/5 flex flex-col overflow-hidden">
+          <SignalChart />
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="w-full flex flex-col overflow-hidden">
+          <MaintenanceReport />
+        </div>
+      </template>
     </main>
 
     <!-- Status Bar -->
@@ -88,6 +121,12 @@ function handleExport() {
           </span>
         </span>
         <span>DBC消息: {{ store.dbcMessages.size }}</span>
+        <span v-if="store.maintenanceRecords.length > 0">
+          保养记录: {{ store.maintenanceRecords.length }}
+        </span>
+        <span v-if="store.maintenanceReports.length > 0">
+          报告: {{ store.maintenanceReports.length }}
+        </span>
       </div>
       <div class="flex items-center gap-4 text-gray-500">
         <span>帧数: {{ store.busStats.totalFrames }}</span>
